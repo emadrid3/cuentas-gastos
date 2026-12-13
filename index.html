@@ -2,340 +2,617 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Cuentas de gastos</title>
-<meta name="claude:search" content="Calculadora sencilla para dividir gastos de un viaje o salida entre varias personas. Se agregan personas y gastos, se indica quién pagó y entre quiénes se divide cada gasto, y se ve un resumen con cuánto le debe cada uno a quién. Parecida a Splitwise.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; }
+  :root {
+    --bg: #f2f5f4; --card: #fff; --ink: #10231f; --muted: #64736f; --line: #e3e9e7;
+    --pri: #0f766e; --pri-d: #0b5c56; --pri-soft: #e1f3f0;
+    --acc: #f97352; --acc-soft: #fff0eb;
+    --red: #d92d20; --red-soft: #fdecea; --green: #12804a; --green-soft: #e5f6ec;
+    --radius: 18px; --nav-h: 68px;
+    --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; min-width: 0; }
+  html, body { margin: 0; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #f4f5f7; color: #222; margin: 0; padding: 16px;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.45;
+    padding-bottom: calc(var(--nav-h) + var(--safe-b) + 90px);
+    overflow-x: hidden;
   }
-  .contenedor { max-width: 900px; margin: 0 auto; }
-  h1 { font-size: 1.6rem; margin: 8px 0 16px; }
-  h2 { font-size: 1.15rem; margin: 0 0 12px; }
-  .tarjeta {
-    background: #fff; border-radius: 10px; padding: 16px;
-    margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+  input { font: inherit; }
+  svg { display: block; }
+  .app { max-width: 560px; margin: 0 auto; }
+
+  /* Encabezado */
+  header {
+    background: linear-gradient(160deg, #11877e 0%, #0b5c56 100%); color: #fff;
+    padding: calc(18px + var(--safe-t)) 20px 26px; border-radius: 0 0 28px 28px;
   }
-  .fila { display: flex; gap: 8px; flex-wrap: wrap; }
-  input[type=text], select {
-    flex: 1; min-width: 140px; padding: 10px; font-size: 1rem;
-    border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222;
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .marca { font-weight: 800; font-size: 1.15rem; letter-spacing: -.01em; }
+  .btn-share {
+    display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.16);
+    padding: 9px 14px; border-radius: 999px; font-size: .9rem; font-weight: 600; min-height: 40px;
   }
-  .campo-dinero { position: relative; flex: 1; min-width: 140px; display: flex; }
-  .campo-dinero span { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #666; }
-  .campo-dinero input { padding-left: 24px; width: 100%; }
-  label.etiqueta { display: block; margin: 12px 0 4px; }
-  button {
-    padding: 10px 16px; font-size: 1rem; border: none; border-radius: 6px;
-    background: #2563eb; color: #fff; cursor: pointer;
+  .btn-share:active { background: rgba(255,255,255,.28); }
+  .total-lbl { margin-top: 20px; opacity: .8; font-size: .9rem; }
+  .total { font-size: 2.4rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  .stats { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .stat { background: rgba(255,255,255,.14); padding: 6px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+
+  main { padding: 18px 16px 0; }
+  .vista { display: none; }
+  .vista.activa { display: block; animation: aparecer .2s ease; }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  h2 { font-size: 1.2rem; margin: 6px 4px 12px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: .9rem; margin: -6px 4px 14px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: 0 1px 2px rgba(16,35,31,.05), 0 4px 14px rgba(16,35,31,.04); }
+
+  /* Vacíos */
+  .vacio { text-align: center; padding: 34px 20px; color: var(--muted); }
+  .vacio .ico { width: 64px; height: 64px; border-radius: 20px; background: var(--pri-soft); color: var(--pri); display: grid; place-items: center; margin: 0 auto 14px; }
+  .vacio strong { display: block; color: var(--ink); font-size: 1.05rem; margin-bottom: 4px; }
+  .vacio button { margin-top: 16px; }
+
+  /* Botones */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 14px; font-weight: 700; font-size: 1rem; }
+  .btn-pri { background: var(--pri); color: #fff; }
+  .btn-pri:active { background: var(--pri-d); }
+  .btn-sec { background: var(--pri-soft); color: var(--pri-d); }
+  .btn-full { width: 100%; }
+  .btn-peligro { color: var(--red); background: var(--red-soft); }
+
+  /* Lista de gastos */
+  .lista { display: flex; flex-direction: column; gap: 10px; }
+  .gasto { display: flex; align-items: center; gap: 12px; padding: 14px; text-align: left; width: 100%; }
+  .gasto:active { transform: scale(.99); }
+  .g-ico { width: 44px; height: 44px; flex: none; border-radius: 14px; background: var(--acc-soft); color: var(--acc); display: grid; place-items: center; font-weight: 800; font-size: 1.1rem; }
+  .g-info { flex: 1; }
+  .g-nombre { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-meta { color: var(--muted); font-size: .84rem; margin-top: 2px; }
+  .g-valor { text-align: right; flex: none; }
+  .g-valor b { display: block; font-size: 1.05rem; white-space: nowrap; }
+  .g-valor span { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+
+  /* Personas */
+  .agregar { display: flex; gap: 8px; }
+  .campo {
+    width: 100%; min-height: 50px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px;
+    background: #fff; color: var(--ink); font-size: 16px; outline: none; transition: border-color .15s;
   }
-  button:hover { background: #1d4ed8; }
-  button.secundario { background: #e5e7eb; color: #222; }
-  button.peligro { background: transparent; color: #dc2626; padding: 4px 8px; font-size: .9rem; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .campo:focus { border-color: var(--pri); box-shadow: 0 0 0 4px var(--pri-soft); }
+  .agregar .btn { flex: none; padding: 0 16px; }
+  .persona { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+  .persona + .persona { border-top: 1px solid var(--line); }
+  .avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; font-size: .95rem; }
+  .p-info { flex: 1; }
+  .p-nombre { font-weight: 700; }
+  .p-meta { font-size: .82rem; color: var(--muted); }
+  .icon-btn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--muted); }
+  .icon-btn:active { background: var(--red-soft); color: var(--red); }
+  .err { color: var(--red); font-size: .88rem; min-height: 1.3em; margin: 8px 4px 0; }
+
+  /* Cuentas */
+  .deuda { display: flex; align-items: center; gap: 10px; padding: 14px; }
+  .deuda .flecha { color: var(--muted); flex: none; }
+  .d-quien { flex: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+  .d-quien .mini { display: flex; align-items: center; gap: 6px; }
+  .d-quien .avatar { width: 30px; height: 30px; font-size: .78rem; }
+  .d-monto { font-weight: 800; color: var(--red); white-space: nowrap; font-size: 1.05rem; }
+  .bal { padding: 14px; }
+  .bal-top { display: flex; align-items: center; gap: 10px; }
+  .bal-top .p-nombre { flex: 1; }
+  .pill { padding: 5px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+  .pill.pos { background: var(--green-soft); color: var(--green); }
+  .pill.neg { background: var(--red-soft); color: var(--red); }
+  .pill.cero { background: var(--line); color: var(--muted); }
+  .bal-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .bal-nums div { background: var(--bg); border-radius: 12px; padding: 8px 12px; }
+  .bal-nums span { display: block; font-size: .76rem; color: var(--muted); }
+  .bal-nums b { font-size: .98rem; }
+  .seccion { margin-top: 26px; }
+  .ok { display: flex; align-items: center; gap: 10px; padding: 16px; background: var(--green-soft); color: var(--green); border-radius: var(--radius); font-weight: 600; }
+
+  /* Botón flotante */
+  .fab {
+    position: fixed; right: max(16px, calc(50% - 264px)); bottom: calc(var(--nav-h) + var(--safe-b) + 16px);
+    display: flex; align-items: center; gap: 8px; padding: 0 22px; height: 56px; border-radius: 18px;
+    background: var(--acc); color: #fff; font-weight: 800; font-size: 1rem;
+    box-shadow: 0 8px 20px rgba(249,115,82,.4); z-index: 20; transition: transform .15s;
+  }
+  .fab:active { transform: scale(.96); }
+  .fab[hidden] { display: none; }
+
+  /* Navegación inferior */
+  nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255,255,255,.96);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line);
+    padding-bottom: var(--safe-b);
+  }
+  nav .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--nav-h); }
+  nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: .76rem; font-weight: 700; position: relative; }
+  nav button.activa { color: var(--pri); }
+  nav button.activa::before { content: ""; position: absolute; top: 0; width: 36px; height: 3px; border-radius: 0 0 3px 3px; background: var(--pri); }
+  .badge { position: absolute; top: 9px; left: calc(50% + 6px); background: var(--acc); color: #fff; font-size: .66rem; min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; padding: 0 5px; }
+
+  /* Hoja inferior (formulario) */
+  .velo { position: fixed; inset: 0; background: rgba(10,25,22,.45); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .velo.abierto { opacity: 1; pointer-events: auto; }
+  .hoja {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; max-width: 560px; margin: 0 auto;
+    background: #fff; border-radius: 26px 26px 0 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+    transform: translateY(105%); visibility: hidden; transition: transform .25s cubic-bezier(.2,.8,.2,1), visibility 0s .25s;
+    padding: 10px 18px calc(18px + var(--safe-b));
+  }
+  .hoja.abierto { transform: none; visibility: visible; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+  .agarre { width: 42px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+  .hoja-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .hoja-top h3 { margin: 0; font-size: 1.2rem; }
+  .lbl { display: block; font-weight: 700; font-size: .92rem; margin: 18px 2px 8px; }
+  .lbl small { color: var(--muted); font-weight: 500; }
+  .dinero { position: relative; }
+  .dinero span { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 1.6rem; font-weight: 800; color: var(--muted); }
+  .dinero input { min-height: 64px; padding-left: 40px; font-size: 1.7rem; font-weight: 800; letter-spacing: -.01em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
-    background: #eef2ff; color: #3730a3; padding: 6px 10px; border-radius: 999px;
-    display: flex; align-items: center; gap: 6px; font-size: .95rem;
+    display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px 0 6px;
+    border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font-weight: 600; font-size: .93rem;
+    transition: all .12s;
   }
-  .chip button { background: none; color: #6b7280; padding: 0 2px; font-size: 1rem; }
-  .personas-check { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-  .personas-check label {
-    border: 1px solid #ccc; border-radius: 6px; padding: 6px 10px; cursor: pointer;
-    display: flex; align-items: center; gap: 6px; user-select: none;
+  .chip .avatar { width: 30px; height: 30px; font-size: .75rem; }
+  .chip[aria-pressed="true"] { border-color: var(--pri); background: var(--pri-soft); color: var(--pri-d); }
+  .chip .chk { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--line); display: grid; place-items: center; margin-left: 2px; }
+  .chip[aria-pressed="true"] .chk { background: var(--pri); border-color: var(--pri); color: #fff; }
+  .fila-lbl { display: flex; justify-content: space-between; align-items: center; margin: 18px 2px 8px; }
+  .fila-lbl .lbl { margin: 0; }
+  .link { color: var(--pri); font-weight: 700; font-size: .9rem; padding: 8px 4px; }
+  .resumen-calc { margin-top: 18px; background: var(--pri-soft); color: var(--pri-d); border-radius: 14px; padding: 14px 16px; font-size: .93rem; }
+  .resumen-calc b { font-size: 1.15rem; }
+  .resumen-calc:empty { display: none; }
+  .acciones-hoja { display: flex; gap: 10px; margin-top: 18px; }
+  .acciones-hoja .btn-pri { flex: 1; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 86px); transform: translate(-50%, 20px);
+    background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 14px; font-weight: 600; font-size: .92rem;
+    opacity: 0; pointer-events: none; transition: all .2s; z-index: 60; max-width: calc(100% - 32px); text-align: center;
   }
-  .personas-check input:checked + span { font-weight: 600; color: #2563eb; }
-  .acciones-sel { display: flex; gap: 8px; }
-  .acciones-sel button { padding: 6px 10px; font-size: .85rem; }
-  .preview { margin: 8px 0 12px; color: #555; }
-  .vacio { color: #888; font-style: italic; }
-  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; vertical-align: top; }
-  th { background: #f9fafb; font-weight: 600; }
-  td.num, th.num { text-align: right; white-space: nowrap; }
-  tfoot td { font-weight: 700; border-top: 2px solid #ddd; }
-  .tabla-scroll { overflow-x: auto; }
-  .error { color: #dc2626; margin-top: 8px; min-height: 1.2em; }
-  .positivo { color: #15803d; }
-  .negativo { color: #dc2626; }
-  .deudas { list-style: none; padding: 0; margin: 0; }
-  .deudas li {
-    padding: 10px 12px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 8px;
-    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  }
-  .deudas strong.monto { color: #dc2626; white-space: nowrap; }
+  .toast.ver { opacity: 1; transform: translate(-50%, 0); }
+
+  .pie { text-align: center; margin: 30px 0 0; }
+  .pie button { color: var(--red); font-weight: 600; font-size: .88rem; padding: 10px; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="contenedor">
-  <h1>🍽️ Cuentas de gastos</h1>
-
-  <!-- Personas -->
-  <div class="tarjeta">
-    <h2>1. Personas</h2>
-    <div class="fila">
-      <input type="text" id="nombrePersona" placeholder="Nombre de la persona">
-      <button onclick="agregarPersona()">Agregar</button>
+<div class="app">
+  <header>
+    <div class="top">
+      <div class="marca">Cuentas claras</div>
+      <button class="btn-share" onclick="compartir()" aria-label="Compartir resumen">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
+        Compartir
+      </button>
     </div>
-    <div class="error" id="errorPersona"></div>
-    <div class="chips" id="listaPersonas"></div>
-  </div>
+    <div class="total-lbl">Total gastado</div>
+    <div class="total" id="total">$0</div>
+    <div class="stats" id="stats"></div>
+  </header>
 
-  <!-- Gasto -->
-  <div class="tarjeta">
-    <h2>2. Agregar gasto</h2>
-    <div class="fila">
-      <input type="text" id="conceptoGasto" placeholder="¿Qué gasto fue? (ej. Vino, Cena)">
-      <div class="campo-dinero">
-        <span>$</span>
-        <input type="text" id="valorGasto" placeholder="Valor" inputmode="numeric" autocomplete="off">
+  <main>
+    <!-- GASTOS -->
+    <section class="vista activa" id="v-gastos">
+      <h2>Gastos</h2>
+      <div id="listaGastos"></div>
+    </section>
+
+    <!-- PERSONAS -->
+    <section class="vista" id="v-personas">
+      <h2>Personas</h2>
+      <p class="sub">Agrega a todos los que participan en las cuentas.</p>
+      <form class="agregar" onsubmit="event.preventDefault(); agregarPersona();">
+        <input class="campo" id="nombrePersona" placeholder="Nombre" autocomplete="off" enterkeyhint="done">
+        <button class="btn btn-pri" type="submit">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Agregar
+        </button>
+      </form>
+      <div class="err" id="errPersona"></div>
+      <div id="listaPersonas"></div>
+    </section>
+
+    <!-- CUENTAS -->
+    <section class="vista" id="v-cuentas">
+      <h2>¿Quién le debe a quién?</h2>
+      <div id="listaDeudas"></div>
+      <div class="seccion">
+        <h2>Balance por persona</h2>
+        <div class="lista" id="listaBalance"></div>
       </div>
-    </div>
-    <label class="etiqueta" for="pagador">¿Quién pagó este gasto?</label>
-    <div class="fila">
-      <select id="pagador"></select>
-    </div>
-    <p style="margin:12px 0 4px">¿Entre quiénes se divide?</p>
-    <div class="acciones-sel">
-      <button class="secundario" onclick="marcarTodos(true)">Todos</button>
-      <button class="secundario" onclick="marcarTodos(false)">Ninguno</button>
-    </div>
-    <div class="personas-check" id="checkPersonas"></div>
-    <div class="preview" id="preview"></div>
-    <button onclick="agregarGasto()">Agregar gasto</button>
-    <div class="error" id="error"></div>
+      <div class="pie"><button onclick="borrarTodo()">Borrar todo y empezar de nuevo</button></div>
+    </section>
+  </main>
+</div>
+
+<button class="fab" id="fab" onclick="abrirHoja()">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  Nuevo gasto
+</button>
+
+<nav>
+  <div class="in">
+    <button class="activa" data-tab="gastos" onclick="irA('gastos')">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+      Gastos
+    </button>
+    <button data-tab="personas" onclick="irA('personas')">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg>
+      Personas
+      <span class="badge" id="badgePersonas" hidden></span>
+    </button>
+    <button data-tab="cuentas" onclick="irA('cuentas')">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 21h14"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/></svg>
+      Cuentas
+    </button>
+  </div>
+</nav>
+
+<!-- Formulario de gasto -->
+<div class="velo" id="velo" onclick="cerrarHoja()"></div>
+<div class="hoja" id="hoja" role="dialog" aria-modal="true" aria-labelledby="tituloHoja">
+  <div class="agarre"></div>
+  <div class="hoja-top">
+    <h3 id="tituloHoja">Nuevo gasto</h3>
+    <button class="icon-btn" onclick="cerrarHoja()" aria-label="Cerrar">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
   </div>
 
-  <!-- Resumen general -->
-  <div class="tarjeta">
-    <h2>3. Resumen de gastos</h2>
-    <div class="tabla-scroll" id="tablaGastos"></div>
+  <label class="lbl" for="concepto">¿Qué se compró?</label>
+  <input class="campo" id="concepto" placeholder="Ej: Vino, Cena, Taxi" autocomplete="off" enterkeyhint="next">
+
+  <label class="lbl" for="valor">¿Cuánto costó?</label>
+  <div class="dinero">
+    <span>$</span>
+    <input class="campo" id="valor" placeholder="0" inputmode="numeric" autocomplete="off" enterkeyhint="done">
   </div>
 
-  <!-- Por persona -->
-  <div class="tarjeta">
-    <h2>4. Balance por persona</h2>
-    <div class="tabla-scroll" id="tablaPersonas"></div>
-  </div>
+  <span class="lbl">¿Quién pagó?</span>
+  <div class="chips" id="chipsPagador"></div>
 
-  <!-- Quién le debe a quién -->
-  <div class="tarjeta">
-    <h2>5. Quién le debe a quién</h2>
-    <div id="listaDeudas"></div>
+  <div class="fila-lbl">
+    <span class="lbl">¿Entre quiénes se divide?</span>
+    <button class="link" id="btnTodos" onclick="alternarTodos()">Ninguno</button>
+  </div>
+  <div class="chips" id="chipsParticipantes"></div>
+
+  <div class="resumen-calc" id="resumenCalc"></div>
+  <div class="err" id="errGasto"></div>
+
+  <div class="acciones-hoja">
+    <button class="btn btn-peligro" id="btnEliminar" onclick="eliminarGasto()" hidden aria-label="Eliminar gasto">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+    </button>
+    <button class="btn btn-pri" onclick="guardarGasto()">Guardar gasto</button>
   </div>
 </div>
 
-<script>
-  let personas = [];   // [{id, nombre}]
-  let gastos = [];     // [{id, concepto, valor, pagador, participantes: [id]}]
-  let sigId = 1;
+<div class="toast" id="toast"></div>
 
+<script>
+{
+  const CLAVE = 'cuentas-gastos-v1';
+  const COLORES = ['#0f766e', '#f97352', '#6366f1', '#d97706', '#db2777', '#0284c7', '#65a30d', '#9333ea', '#dc2626', '#0d9488'];
+  const $ = id => document.getElementById(id);
   const fmt = n => '$' + Math.round(n).toLocaleString('es-CO');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const nombreDe = id => (personas.find(p => p.id === id) || {}).nombre || '?';
 
-  // ---- Campo de dinero con puntos de miles ----
-  const inputValor = document.getElementById('valorGasto');
-  const leerValor = () => parseInt(inputValor.value.replace(/\D/g, ''), 10) || 0;
-  inputValor.addEventListener('input', () => {
-    const digitos = inputValor.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-    inputValor.value = digitos ? Number(digitos).toLocaleString('es-CO') : '';
-    actualizarPreview();
-  });
+  // ---------- Estado y persistencia ----------
+  let estado = { personas: [], gastos: [], sigId: 1 };
+  try {
+    const guardado = JSON.parse(localStorage.getItem(CLAVE));
+    if (guardado && Array.isArray(guardado.personas) && Array.isArray(guardado.gastos)) estado = guardado;
+  } catch (e) {}
+  const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(estado)); } catch (e) {} };
 
+  const persona = id => estado.personas.find(p => p.id === id);
+  const nombreDe = id => (persona(id) || {}).nombre || '?';
+  const colorDe = id => COLORES[(id - 1) % COLORES.length];
+  const inicial = nombre => nombre.trim().charAt(0).toUpperCase();
+  const avatar = id => `<span class="avatar" style="background:${colorDe(id)}">${esc(inicial(nombreDe(id)))}</span>`;
+
+  // ---------- Toast ----------
+  let tToast;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('ver');
+    clearTimeout(tToast);
+    tToast = setTimeout(() => t.classList.remove('ver'), 2200);
+  }
+
+  // ---------- Navegación ----------
+  let tab = 'gastos';
+  function irA(nombre) {
+    tab = nombre;
+    document.querySelectorAll('.vista').forEach(v => v.classList.toggle('activa', v.id === 'v-' + nombre));
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('activa', b.dataset.tab === nombre));
+    $('fab').hidden = nombre === 'personas';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (nombre === 'personas' && !estado.personas.length) setTimeout(() => $('nombrePersona').focus(), 250);
+  }
+
+  // ---------- Personas ----------
   function agregarPersona() {
-    const input = document.getElementById('nombrePersona');
-    const err = document.getElementById('errorPersona');
+    const input = $('nombrePersona');
     const nombre = input.value.trim();
     if (!nombre) return;
-    if (personas.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) {
-      err.textContent = 'Esa persona ya está en la lista';
+    if (estado.personas.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) {
+      $('errPersona').textContent = 'Esa persona ya está en la lista.';
       return;
     }
-    err.textContent = '';
-    personas.push({ id: sigId++, nombre });
+    $('errPersona').textContent = '';
+    estado.personas.push({ id: estado.sigId++, nombre });
     input.value = '';
     input.focus();
-    render();
+    guardar(); render();
   }
 
   function eliminarPersona(id) {
-    const err = document.getElementById('errorPersona');
-    if (gastos.some(g => g.pagador === id)) {
-      err.textContent = `${nombreDe(id)} pagó algún gasto. Elimina ese gasto primero.`;
+    if (estado.gastos.some(g => g.pagador === id)) {
+      toast(`${nombreDe(id)} pagó algún gasto. Elimina ese gasto primero.`);
       return;
     }
-    err.textContent = '';
-    personas = personas.filter(p => p.id !== id);
-    gastos.forEach(g => g.participantes = g.participantes.filter(pid => pid !== id));
-    gastos = gastos.filter(g => g.participantes.length > 0);
-    render();
+    if (!confirm(`¿Eliminar a ${nombreDe(id)}?`)) return;
+    estado.personas = estado.personas.filter(p => p.id !== id);
+    estado.gastos.forEach(g => g.participantes = g.participantes.filter(pid => pid !== id));
+    estado.gastos = estado.gastos.filter(g => g.participantes.length);
+    guardar(); render();
   }
 
-  function marcarTodos(valor) {
-    document.querySelectorAll('#checkPersonas input').forEach(c => c.checked = valor);
-    actualizarPreview();
+  // ---------- Formulario de gasto ----------
+  let editando = null, pagadorSel = null, partSel = new Set();
+  const inputValor = $('valor');
+  const leerValor = () => parseInt(inputValor.value.replace(/\D/g, ''), 10) || 0;
+
+  inputValor.addEventListener('input', () => {
+    const d = inputValor.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    inputValor.value = d ? Number(d).toLocaleString('es-CO') : '';
+    calcPreview();
+  });
+  $('concepto').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inputValor.focus(); } });
+  inputValor.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inputValor.blur(); } });
+
+  function abrirHoja(id) {
+    if (estado.personas.length === 0) {
+      toast('Primero agrega las personas');
+      irA('personas');
+      return;
+    }
+    const g = estado.gastos.find(x => x.id === id);
+    editando = g ? g.id : null;
+    $('tituloHoja').textContent = g ? 'Editar gasto' : 'Nuevo gasto';
+    $('concepto').value = g ? g.concepto : '';
+    inputValor.value = g ? g.valor.toLocaleString('es-CO') : '';
+    pagadorSel = g ? g.pagador : (estado.personas.length === 1 ? estado.personas[0].id : null);
+    partSel = new Set(g ? g.participantes : estado.personas.map(p => p.id));
+    $('btnEliminar').hidden = !g;
+    $('errGasto').textContent = '';
+    renderChips();
+    $('velo').classList.add('abierto');
+    $('hoja').classList.add('abierto');
+    document.body.style.overflow = 'hidden';
+    if (!g) setTimeout(() => $('concepto').focus(), 280);
   }
 
-  function seleccionados() {
-    return [...document.querySelectorAll('#checkPersonas input:checked')].map(c => Number(c.value));
+  function cerrarHoja() {
+    $('velo').classList.remove('abierto');
+    $('hoja').classList.remove('abierto');
+    document.body.style.overflow = '';
+    document.activeElement && document.activeElement.blur();
   }
 
-  function actualizarPreview() {
+  function elegirPagador(id) { pagadorSel = id; renderChips(); }
+  function alternarPart(id) { partSel.has(id) ? partSel.delete(id) : partSel.add(id); renderChips(); }
+  function alternarTodos() {
+    partSel = partSel.size === estado.personas.length ? new Set() : new Set(estado.personas.map(p => p.id));
+    renderChips();
+  }
+
+  function renderChips() {
+    $('chipsPagador').innerHTML = estado.personas.map(p => `
+      <button class="chip" aria-pressed="${pagadorSel === p.id}" onclick="elegirPagador(${p.id})">
+        ${avatar(p.id)}${esc(p.nombre)}
+      </button>`).join('');
+    const check = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
+    $('chipsParticipantes').innerHTML = estado.personas.map(p => `
+      <button class="chip" aria-pressed="${partSel.has(p.id)}" onclick="alternarPart(${p.id})">
+        ${avatar(p.id)}${esc(p.nombre)}<span class="chk">${partSel.has(p.id) ? check : ''}</span>
+      </button>`).join('');
+    $('btnTodos').textContent = partSel.size === estado.personas.length ? 'Ninguno' : 'Todos';
+    calcPreview();
+  }
+
+  function calcPreview() {
+    const v = leerValor(), n = partSel.size, box = $('resumenCalc');
+    if (!v || !n) { box.innerHTML = ''; return; }
+    let txt = `A cada uno le toca <b>${fmt(v / n)}</b> · ${n} persona${n > 1 ? 's' : ''}`;
+    if (pagadorSel) {
+      const deudores = [...partSel].filter(id => id !== pagadorSel).length;
+      if (deudores) txt += `<br>${deudores === 1 ? '1 persona le debe' : deudores + ' personas le deben'} a ${esc(nombreDe(pagadorSel))}`;
+    }
+    box.innerHTML = txt;
+  }
+
+  function guardarGasto() {
+    const concepto = $('concepto').value.trim();
     const valor = leerValor();
-    const sel = seleccionados();
-    const prev = document.getElementById('preview');
-    prev.textContent = (valor > 0 && sel.length > 0)
-      ? `A cada uno le toca: ${fmt(valor / sel.length)} (${sel.length} persona${sel.length > 1 ? 's' : ''})`
-      : '';
+    const err = $('errGasto');
+    if (!concepto) { err.textContent = 'Escribe qué se compró.'; $('concepto').focus(); return; }
+    if (!valor) { err.textContent = 'Escribe cuánto costó.'; inputValor.focus(); return; }
+    if (!pagadorSel) { err.textContent = 'Elige quién pagó.'; return; }
+    if (!partSel.size) { err.textContent = 'Elige al menos una persona para dividir.'; return; }
+    const datos = { concepto, valor, pagador: pagadorSel, participantes: [...partSel] };
+    if (editando) Object.assign(estado.gastos.find(g => g.id === editando), datos);
+    else estado.gastos.unshift({ id: estado.sigId++, ...datos });
+    guardar(); render(); cerrarHoja();
+    toast(editando ? 'Gasto actualizado' : 'Gasto agregado');
   }
 
-  function agregarGasto() {
-    const concepto = document.getElementById('conceptoGasto').value.trim();
-    const valor = leerValor();
-    const pagador = Number(document.getElementById('pagador').value);
-    const sel = seleccionados();
-    const error = document.getElementById('error');
-
-    if (!concepto) return error.textContent = 'Escribe qué gasto fue.';
-    if (!(valor > 0)) return error.textContent = 'Escribe un valor válido.';
-    if (!pagador) return error.textContent = 'Elige quién pagó el gasto.';
-    if (sel.length === 0) return error.textContent = 'Selecciona al menos una persona.';
-
-    error.textContent = '';
-    gastos.push({ id: sigId++, concepto, valor, pagador, participantes: sel });
-    document.getElementById('conceptoGasto').value = '';
-    inputValor.value = '';
-    render();
-    document.getElementById('conceptoGasto').focus();
+  function eliminarGasto() {
+    if (!editando || !confirm('¿Eliminar este gasto?')) return;
+    estado.gastos = estado.gastos.filter(g => g.id !== editando);
+    guardar(); render(); cerrarHoja();
+    toast('Gasto eliminado');
   }
 
-  function eliminarGasto(id) {
-    gastos = gastos.filter(g => g.id !== id);
-    render();
+  function borrarTodo() {
+    if (!confirm('Se borrarán todas las personas y gastos. ¿Continuar?')) return;
+    estado = { personas: [], gastos: [], sigId: 1 };
+    guardar(); render(); irA('gastos');
+    toast('Todo borrado');
   }
 
-  // Deudas directas: cada participante le debe su parte a quien pagó.
-  // Luego se compensan entre cada par de personas.
+  // ---------- Cálculos ----------
   function calcularDeudas() {
-    const mapa = {}; // "a|b" => lo que a le debe a b
-    gastos.forEach(g => {
+    const m = {};
+    estado.gastos.forEach(g => {
       const parte = g.valor / g.participantes.length;
       g.participantes.forEach(pid => {
         if (pid === g.pagador) return;
         const k = pid + '|' + g.pagador;
-        mapa[k] = (mapa[k] || 0) + parte;
+        m[k] = (m[k] || 0) + parte;
       });
     });
-    const res = [];
-    const vistos = new Set();
-    Object.keys(mapa).forEach(k => {
+    const res = [], vistos = new Set();
+    Object.keys(m).forEach(k => {
       const [a, b] = k.split('|').map(Number);
-      const par = [a, b].sort().join('|');
+      const par = Math.min(a, b) + '|' + Math.max(a, b);
       if (vistos.has(par)) return;
       vistos.add(par);
-      const neto = (mapa[a + '|' + b] || 0) - (mapa[b + '|' + a] || 0);
+      const neto = (m[a + '|' + b] || 0) - (m[b + '|' + a] || 0);
       if (Math.round(neto) > 0) res.push({ de: a, para: b, monto: neto });
       else if (Math.round(neto) < 0) res.push({ de: b, para: a, monto: -neto });
     });
     return res.sort((x, y) => nombreDe(x.de).localeCompare(nombreDe(y.de)));
   }
 
+  function balances() {
+    return estado.personas.map(p => {
+      const toca = estado.gastos.filter(g => g.participantes.includes(p.id)).reduce((s, g) => s + g.valor / g.participantes.length, 0);
+      const pago = estado.gastos.filter(g => g.pagador === p.id).reduce((s, g) => s + g.valor, 0);
+      return { id: p.id, toca, pago, bal: pago - toca };
+    });
+  }
+
+  // ---------- Compartir ----------
+  async function compartir() {
+    if (!estado.gastos.length) { toast('Aún no hay gastos para compartir'); return; }
+    const total = estado.gastos.reduce((s, g) => s + g.valor, 0);
+    const deudas = calcularDeudas();
+    let txt = `🧾 *Cuentas claras*\nTotal: ${fmt(total)}\n\n*Gastos*\n`;
+    txt += estado.gastos.map(g => `• ${g.concepto}: ${fmt(g.valor)} (pagó ${nombreDe(g.pagador)})`).join('\n');
+    txt += '\n\n*¿Quién le debe a quién?*\n';
+    txt += deudas.length ? deudas.map(d => `• ${nombreDe(d.de)} → ${nombreDe(d.para)}: ${fmt(d.monto)}`).join('\n') : 'Nadie le debe a nadie 🎉';
+    try {
+      if (navigator.share) { await navigator.share({ text: txt }); return; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(txt); toast('Resumen copiado. Pégalo en WhatsApp'); }
+    catch (e) { toast('No se pudo copiar el resumen'); }
+  }
+
+  // ---------- Render ----------
   function render() {
-    // Chips de personas
-    document.getElementById('listaPersonas').innerHTML = personas.length
-      ? personas.map(p => `<span class="chip">${esc(p.nombre)} <button title="Eliminar" onclick="eliminarPersona(${p.id})">✕</button></span>`).join('')
-      : '<span class="vacio">Aún no hay personas</span>';
+    const { personas, gastos } = estado;
+    const total = gastos.reduce((s, g) => s + g.valor, 0);
+    $('total').textContent = fmt(total);
+    $('stats').innerHTML = `
+      <span class="stat">${gastos.length} gasto${gastos.length === 1 ? '' : 's'}</span>
+      <span class="stat">${personas.length} persona${personas.length === 1 ? '' : 's'}</span>`;
+    const badge = $('badgePersonas');
+    badge.hidden = !personas.length;
+    badge.textContent = personas.length;
 
-    // Select de quién pagó (mantiene la selección anterior)
-    const sp = document.getElementById('pagador');
-    const prevPagador = sp.value;
-    sp.innerHTML = '<option value="">Selecciona quién pagó…</option>' +
-      personas.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
-    if (personas.some(p => String(p.id) === prevPagador)) sp.value = prevPagador;
-
-    // Checkboxes (todos marcados por defecto)
-    document.getElementById('checkPersonas').innerHTML = personas.length
-      ? personas.map(p => `<label><input type="checkbox" value="${p.id}" checked onchange="actualizarPreview()"><span>${esc(p.nombre)}</span></label>`).join('')
-      : '<span class="vacio">Agrega personas primero</span>';
-    actualizarPreview();
-
-    // Tabla de gastos
-    const tg = document.getElementById('tablaGastos');
-    if (!gastos.length) {
-      tg.innerHTML = '<span class="vacio">Aún no hay gastos</span>';
+    // Gastos
+    const iconoRecibo = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>';
+    const iconoGente = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg>';
+    if (!personas.length) {
+      $('listaGastos').innerHTML = `<div class="card vacio"><div class="ico">${iconoGente}</div>
+        <strong>Empieza agregando personas</strong>Luego podrás registrar cada gasto y quién lo pagó.
+        <br><button class="btn btn-pri" onclick="irA('personas')">Agregar personas</button></div>`;
+    } else if (!gastos.length) {
+      $('listaGastos').innerHTML = `<div class="card vacio"><div class="ico">${iconoRecibo}</div>
+        <strong>Aún no hay gastos</strong>Toca <b>Nuevo gasto</b> para registrar el primero.</div>`;
     } else {
-      const total = gastos.reduce((s, g) => s + g.valor, 0);
-      tg.innerHTML = `
-        <table>
-          <thead><tr>
-            <th>Gasto</th><th class="num">Valor</th><th>Pagó</th><th>Se divide entre</th><th class="num">Por persona</th><th></th>
-          </tr></thead>
-          <tbody>
-            ${gastos.map(g => `
-              <tr>
-                <td>${esc(g.concepto)}</td>
-                <td class="num">${fmt(g.valor)}</td>
-                <td><strong>${esc(nombreDe(g.pagador))}</strong></td>
-                <td>${g.participantes.map(id => esc(nombreDe(id))).join(', ')}</td>
-                <td class="num">${fmt(g.valor / g.participantes.length)}</td>
-                <td><button class="peligro" onclick="eliminarGasto(${g.id})">Eliminar</button></td>
-              </tr>`).join('')}
-          </tbody>
-          <tfoot><tr><td>Total</td><td class="num">${fmt(total)}</td><td colspan="4"></td></tr></tfoot>
-        </table>`;
+      $('listaGastos').innerHTML = '<div class="lista">' + gastos.map(g => {
+        const n = g.participantes.length;
+        const entre = n === personas.length ? 'todos' : n;
+        return `<button class="card gasto" onclick="abrirHoja(${g.id})">
+          <span class="g-ico">${esc(inicial(g.concepto))}</span>
+          <span class="g-info">
+            <div class="g-nombre">${esc(g.concepto)}</div>
+            <div class="g-meta">Pagó ${esc(nombreDe(g.pagador))} · entre ${entre}</div>
+          </span>
+          <span class="g-valor"><b>${fmt(g.valor)}</b><span>${fmt(g.valor / n)} c/u</span></span>
+        </button>`;
+      }).join('') + '</div><p class="sub" style="text-align:center;margin-top:14px">Toca un gasto para editarlo o eliminarlo</p>';
     }
 
-    // Balance por persona
-    const tp = document.getElementById('tablaPersonas');
-    if (!personas.length || !gastos.length) {
-      tp.innerHTML = '<span class="vacio">Aquí verás lo que consumió y pagó cada persona</span>';
-    } else {
-      const filas = personas.map(p => {
-        const consumo = gastos.filter(g => g.participantes.includes(p.id))
-          .reduce((s, g) => s + g.valor / g.participantes.length, 0);
-        const pago = gastos.filter(g => g.pagador === p.id).reduce((s, g) => s + g.valor, 0);
-        return { nombre: p.nombre, consumo, pago, balance: pago - consumo };
-      });
-      const estado = b => Math.round(b) > 0 ? `<span class="positivo">Le deben ${fmt(b)}</span>`
-                        : Math.round(b) < 0 ? `<span class="negativo">Debe ${fmt(-b)}</span>`
-                        : 'A paz y salvo';
-      tp.innerHTML = `
-        <table>
-          <thead><tr><th>Persona</th><th class="num">Le toca</th><th class="num">Pagó</th><th class="num">Balance</th></tr></thead>
-          <tbody>
-            ${filas.map(f => `
-              <tr>
-                <td><strong>${esc(f.nombre)}</strong></td>
-                <td class="num">${fmt(f.consumo)}</td>
-                <td class="num">${fmt(f.pago)}</td>
-                <td class="num"><strong>${estado(f.balance)}</strong></td>
-              </tr>`).join('')}
-          </tbody>
-        </table>`;
-    }
+    // Personas
+    const bals = balances();
+    $('listaPersonas').innerHTML = personas.length
+      ? '<div class="card" style="padding:4px 0">' + personas.map(p => {
+          const b = bals.find(x => x.id === p.id);
+          return `<div class="persona">${avatar(p.id)}
+            <div class="p-info"><div class="p-nombre">${esc(p.nombre)}</div>
+            <div class="p-meta">Le toca ${fmt(b.toca)} · pagó ${fmt(b.pago)}</div></div>
+            <button class="icon-btn" onclick="eliminarPersona(${p.id})" aria-label="Eliminar ${esc(p.nombre)}">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+            </button></div>`;
+        }).join('') + '</div>'
+      : `<div class="card vacio"><div class="ico">${iconoGente}</div><strong>Nadie todavía</strong>Escribe un nombre arriba y toca Agregar.</div>`;
 
-    // Quién le debe a quién
-    const ld = document.getElementById('listaDeudas');
-    const deudas = gastos.length ? calcularDeudas() : [];
+    // Cuentas
     if (!gastos.length) {
-      ld.innerHTML = '<span class="vacio">Aquí verás quién le debe a quién</span>';
-    } else if (!deudas.length) {
-      ld.innerHTML = '<span class="vacio">Nadie le debe a nadie 🎉</span>';
+      $('listaDeudas').innerHTML = `<div class="card vacio"><div class="ico">${iconoRecibo}</div><strong>Sin cuentas aún</strong>Cuando agregues gastos verás aquí quién le debe a quién.</div>`;
+      $('listaBalance').innerHTML = '';
     } else {
-      ld.innerHTML = '<ul class="deudas">' + deudas.map(d =>
-        `<li><span><strong>${esc(nombreDe(d.de))}</strong> le debe a <strong>${esc(nombreDe(d.para))}</strong></span><strong class="monto">${fmt(d.monto)}</strong></li>`
-      ).join('') + '</ul>';
+      const deudas = calcularDeudas();
+      const flecha = '<svg class="flecha" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+      $('listaDeudas').innerHTML = deudas.length
+        ? '<div class="lista">' + deudas.map(d => `<div class="card deuda">
+            <div class="d-quien"><span class="mini">${avatar(d.de)}${esc(nombreDe(d.de))}</span>${flecha}<span class="mini">${avatar(d.para)}${esc(nombreDe(d.para))}</span></div>
+            <div class="d-monto">${fmt(d.monto)}</div></div>`).join('') + '</div>'
+        : '<div class="ok">🎉 Nadie le debe a nadie</div>';
+      $('listaBalance').innerHTML = bals.map(b => {
+        const r = Math.round(b.bal);
+        const pill = r > 0 ? `<span class="pill pos">Le deben ${fmt(b.bal)}</span>`
+                   : r < 0 ? `<span class="pill neg">Debe ${fmt(-b.bal)}</span>`
+                   : '<span class="pill cero">A paz y salvo</span>';
+        return `<div class="card bal"><div class="bal-top">${avatar(b.id)}<span class="p-nombre">${esc(nombreDe(b.id))}</span>${pill}</div>
+          <div class="bal-nums"><div><span>Le toca</span><b>${fmt(b.toca)}</b></div><div><span>Pagó</span><b>${fmt(b.pago)}</b></div></div></div>`;
+      }).join('');
     }
   }
 
-  // Enter para agregar
-  document.getElementById('nombrePersona').addEventListener('keydown', e => { if (e.key === 'Enter') agregarPersona(); });
-  inputValor.addEventListener('keydown', e => { if (e.key === 'Enter') agregarGasto(); });
-  document.getElementById('conceptoGasto').addEventListener('keydown', e => { if (e.key === 'Enter') inputValor.focus(); });
+  // Funciones usadas desde el HTML
+  Object.assign(window, { irA, agregarPersona, eliminarPersona, abrirHoja, cerrarHoja, elegirPagador, alternarPart, alternarTodos, guardarGasto, eliminarGasto, borrarTodo, compartir });
 
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarHoja(); });
   render();
+}
 </script>
 </body>
 </html>
