@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuentas de gastos</title>
+<meta name="claude:search" content="Calculadora sencilla para dividir gastos de un viaje o salida entre varias personas. Se agregan personas y gastos, se indica quién pagó y entre quiénes se divide cada gasto, y se ve un resumen con cuánto le debe cada uno a quién. Parecida a Splitwise.">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f4f5f7; color: #222; margin: 0; padding: 16px;
+  }
+  .contenedor { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 8px 0 16px; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .tarjeta {
+    background: #fff; border-radius: 10px; padding: 16px;
+    margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type=text], select {
+    flex: 1; min-width: 140px; padding: 10px; font-size: 1rem;
+    border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222;
+  }
+  .campo-dinero { position: relative; flex: 1; min-width: 140px; display: flex; }
+  .campo-dinero span { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #666; }
+  .campo-dinero input { padding-left: 24px; width: 100%; }
+  label.etiqueta { display: block; margin: 12px 0 4px; }
+  button {
+    padding: 10px 16px; font-size: 1rem; border: none; border-radius: 6px;
+    background: #2563eb; color: #fff; cursor: pointer;
+  }
+  button:hover { background: #1d4ed8; }
+  button.secundario { background: #e5e7eb; color: #222; }
+  button.peligro { background: transparent; color: #dc2626; padding: 4px 8px; font-size: .9rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip {
+    background: #eef2ff; color: #3730a3; padding: 6px 10px; border-radius: 999px;
+    display: flex; align-items: center; gap: 6px; font-size: .95rem;
+  }
+  .chip button { background: none; color: #6b7280; padding: 0 2px; font-size: 1rem; }
+  .personas-check { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .personas-check label {
+    border: 1px solid #ccc; border-radius: 6px; padding: 6px 10px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; user-select: none;
+  }
+  .personas-check input:checked + span { font-weight: 600; color: #2563eb; }
+  .acciones-sel { display: flex; gap: 8px; }
+  .acciones-sel button { padding: 6px 10px; font-size: .85rem; }
+  .preview { margin: 8px 0 12px; color: #555; }
+  .vacio { color: #888; font-style: italic; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { background: #f9fafb; font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tfoot td { font-weight: 700; border-top: 2px solid #ddd; }
+  .tabla-scroll { overflow-x: auto; }
+  .error { color: #dc2626; margin-top: 8px; min-height: 1.2em; }
+  .positivo { color: #15803d; }
+  .negativo { color: #dc2626; }
+  .deudas { list-style: none; padding: 0; margin: 0; }
+  .deudas li {
+    padding: 10px 12px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 8px;
+    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .deudas strong.monto { color: #dc2626; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="contenedor">
+  <h1>🍽️ Cuentas de gastos</h1>
+
+  <!-- Personas -->
+  <div class="tarjeta">
+    <h2>1. Personas</h2>
+    <div class="fila">
+      <input type="text" id="nombrePersona" placeholder="Nombre de la persona">
+      <button onclick="agregarPersona()">Agregar</button>
+    </div>
+    <div class="error" id="errorPersona"></div>
+    <div class="chips" id="listaPersonas"></div>
+  </div>
+
+  <!-- Gasto -->
+  <div class="tarjeta">
+    <h2>2. Agregar gasto</h2>
+    <div class="fila">
+      <input type="text" id="conceptoGasto" placeholder="¿Qué gasto fue? (ej. Vino, Cena)">
+      <div class="campo-dinero">
+        <span>$</span>
+        <input type="text" id="valorGasto" placeholder="Valor" inputmode="numeric" autocomplete="off">
+      </div>
+    </div>
+    <label class="etiqueta" for="pagador">¿Quién pagó este gasto?</label>
+    <div class="fila">
+      <select id="pagador"></select>
+    </div>
+    <p style="margin:12px 0 4px">¿Entre quiénes se divide?</p>
+    <div class="acciones-sel">
+      <button class="secundario" onclick="marcarTodos(true)">Todos</button>
+      <button class="secundario" onclick="marcarTodos(false)">Ninguno</button>
+    </div>
+    <div class="personas-check" id="checkPersonas"></div>
+    <div class="preview" id="preview"></div>
+    <button onclick="agregarGasto()">Agregar gasto</button>
+    <div class="error" id="error"></div>
+  </div>
+
+  <!-- Resumen general -->
+  <div class="tarjeta">
+    <h2>3. Resumen de gastos</h2>
+    <div class="tabla-scroll" id="tablaGastos"></div>
+  </div>
+
+  <!-- Por persona -->
+  <div class="tarjeta">
+    <h2>4. Balance por persona</h2>
+    <div class="tabla-scroll" id="tablaPersonas"></div>
+  </div>
+
+  <!-- Quién le debe a quién -->
+  <div class="tarjeta">
+    <h2>5. Quién le debe a quién</h2>
+    <div id="listaDeudas"></div>
+  </div>
+</div>
+
+<script>
+  let personas = [];   // [{id, nombre}]
+  let gastos = [];     // [{id, concepto, valor, pagador, participantes: [id]}]
+  let sigId = 1;
+
+  const fmt = n => '$' + Math.round(n).toLocaleString('es-CO');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const nombreDe = id => (personas.find(p => p.id === id) || {}).nombre || '?';
+
+  // ---- Campo de dinero con puntos de miles ----
+  const inputValor = document.getElementById('valorGasto');
+  const leerValor = () => parseInt(inputValor.value.replace(/\D/g, ''), 10) || 0;
+  inputValor.addEventListener('input', () => {
+    const digitos = inputValor.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    inputValor.value = digitos ? Number(digitos).toLocaleString('es-CO') : '';
+    actualizarPreview();
+  });
+
+  function agregarPersona() {
+    const input = document.getElementById('nombrePersona');
+    const err = document.getElementById('errorPersona');
+    const nombre = input.value.trim();
+    if (!nombre) return;
+    if (personas.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) {
+      err.textContent = 'Esa persona ya está en la lista';
+      return;
+    }
+    err.textContent = '';
+    personas.push({ id: sigId++, nombre });
+    input.value = '';
+    input.focus();
+    render();
+  }
+
+  function eliminarPersona(id) {
+    const err = document.getElementById('errorPersona');
+    if (gastos.some(g => g.pagador === id)) {
+      err.textContent = `${nombreDe(id)} pagó algún gasto. Elimina ese gasto primero.`;
+      return;
+    }
+    err.textContent = '';
+    personas = personas.filter(p => p.id !== id);
+    gastos.forEach(g => g.participantes = g.participantes.filter(pid => pid !== id));
+    gastos = gastos.filter(g => g.participantes.length > 0);
+    render();
+  }
+
+  function marcarTodos(valor) {
+    document.querySelectorAll('#checkPersonas input').forEach(c => c.checked = valor);
+    actualizarPreview();
+  }
+
+  function seleccionados() {
+    return [...document.querySelectorAll('#checkPersonas input:checked')].map(c => Number(c.value));
+  }
+
+  function actualizarPreview() {
+    const valor = leerValor();
+    const sel = seleccionados();
+    const prev = document.getElementById('preview');
+    prev.textContent = (valor > 0 && sel.length > 0)
+      ? `A cada uno le toca: ${fmt(valor / sel.length)} (${sel.length} persona${sel.length > 1 ? 's' : ''})`
+      : '';
+  }
+
+  function agregarGasto() {
+    const concepto = document.getElementById('conceptoGasto').value.trim();
+    const valor = leerValor();
+    const pagador = Number(document.getElementById('pagador').value);
+    const sel = seleccionados();
+    const error = document.getElementById('error');
+
+    if (!concepto) return error.textContent = 'Escribe qué gasto fue.';
+    if (!(valor > 0)) return error.textContent = 'Escribe un valor válido.';
+    if (!pagador) return error.textContent = 'Elige quién pagó el gasto.';
+    if (sel.length === 0) return error.textContent = 'Selecciona al menos una persona.';
+
+    error.textContent = '';
+    gastos.push({ id: sigId++, concepto, valor, pagador, participantes: sel });
+    document.getElementById('conceptoGasto').value = '';
+    inputValor.value = '';
+    render();
+    document.getElementById('conceptoGasto').focus();
+  }
+
+  function eliminarGasto(id) {
+    gastos = gastos.filter(g => g.id !== id);
+    render();
+  }
+
+  // Deudas directas: cada participante le debe su parte a quien pagó.
+  // Luego se compensan entre cada par de personas.
+  function calcularDeudas() {
+    const mapa = {}; // "a|b" => lo que a le debe a b
+    gastos.forEach(g => {
+      const parte = g.valor / g.participantes.length;
+      g.participantes.forEach(pid => {
+        if (pid === g.pagador) return;
+        const k = pid + '|' + g.pagador;
+        mapa[k] = (mapa[k] || 0) + parte;
+      });
+    });
+    const res = [];
+    const vistos = new Set();
+    Object.keys(mapa).forEach(k => {
+      const [a, b] = k.split('|').map(Number);
+      const par = [a, b].sort().join('|');
+      if (vistos.has(par)) return;
+      vistos.add(par);
+      const neto = (mapa[a + '|' + b] || 0) - (mapa[b + '|' + a] || 0);
+      if (Math.round(neto) > 0) res.push({ de: a, para: b, monto: neto });
+      else if (Math.round(neto) < 0) res.push({ de: b, para: a, monto: -neto });
+    });
+    return res.sort((x, y) => nombreDe(x.de).localeCompare(nombreDe(y.de)));
+  }
+
+  function render() {
+    // Chips de personas
+    document.getElementById('listaPersonas').innerHTML = personas.length
+      ? personas.map(p => `<span class="chip">${esc(p.nombre)} <button title="Eliminar" onclick="eliminarPersona(${p.id})">✕</button></span>`).join('')
+      : '<span class="vacio">Aún no hay personas</span>';
+
+    // Select de quién pagó (mantiene la selección anterior)
+    const sp = document.getElementById('pagador');
+    const prevPagador = sp.value;
+    sp.innerHTML = '<option value="">Selecciona quién pagó…</option>' +
+      personas.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
+    if (personas.some(p => String(p.id) === prevPagador)) sp.value = prevPagador;
+
+    // Checkboxes (todos marcados por defecto)
+    document.getElementById('checkPersonas').innerHTML = personas.length
+      ? personas.map(p => `<label><input type="checkbox" value="${p.id}" checked onchange="actualizarPreview()"><span>${esc(p.nombre)}</span></label>`).join('')
+      : '<span class="vacio">Agrega personas primero</span>';
+    actualizarPreview();
+
+    // Tabla de gastos
+    const tg = document.getElementById('tablaGastos');
+    if (!gastos.length) {
+      tg.innerHTML = '<span class="vacio">Aún no hay gastos</span>';
+    } else {
+      const total = gastos.reduce((s, g) => s + g.valor, 0);
+      tg.innerHTML = `
+        <table>
+          <thead><tr>
+            <th>Gasto</th><th class="num">Valor</th><th>Pagó</th><th>Se divide entre</th><th class="num">Por persona</th><th></th>
+          </tr></thead>
+          <tbody>
+            ${gastos.map(g => `
+              <tr>
+                <td>${esc(g.concepto)}</td>
+                <td class="num">${fmt(g.valor)}</td>
+                <td><strong>${esc(nombreDe(g.pagador))}</strong></td>
+                <td>${g.participantes.map(id => esc(nombreDe(id))).join(', ')}</td>
+                <td class="num">${fmt(g.valor / g.participantes.length)}</td>
+                <td><button class="peligro" onclick="eliminarGasto(${g.id})">Eliminar</button></td>
+              </tr>`).join('')}
+          </tbody>
+          <tfoot><tr><td>Total</td><td class="num">${fmt(total)}</td><td colspan="4"></td></tr></tfoot>
+        </table>`;
+    }
+
+    // Balance por persona
+    const tp = document.getElementById('tablaPersonas');
+    if (!personas.length || !gastos.length) {
+      tp.innerHTML = '<span class="vacio">Aquí verás lo que consumió y pagó cada persona</span>';
+    } else {
+      const filas = personas.map(p => {
+        const consumo = gastos.filter(g => g.participantes.includes(p.id))
+          .reduce((s, g) => s + g.valor / g.participantes.length, 0);
+        const pago = gastos.filter(g => g.pagador === p.id).reduce((s, g) => s + g.valor, 0);
+        return { nombre: p.nombre, consumo, pago, balance: pago - consumo };
+      });
+      const estado = b => Math.round(b) > 0 ? `<span class="positivo">Le deben ${fmt(b)}</span>`
+                        : Math.round(b) < 0 ? `<span class="negativo">Debe ${fmt(-b)}</span>`
+                        : 'A paz y salvo';
+      tp.innerHTML = `
+        <table>
+          <thead><tr><th>Persona</th><th class="num">Le toca</th><th class="num">Pagó</th><th class="num">Balance</th></tr></thead>
+          <tbody>
+            ${filas.map(f => `
+              <tr>
+                <td><strong>${esc(f.nombre)}</strong></td>
+                <td class="num">${fmt(f.consumo)}</td>
+                <td class="num">${fmt(f.pago)}</td>
+                <td class="num"><strong>${estado(f.balance)}</strong></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    // Quién le debe a quién
+    const ld = document.getElementById('listaDeudas');
+    const deudas = gastos.length ? calcularDeudas() : [];
+    if (!gastos.length) {
+      ld.innerHTML = '<span class="vacio">Aquí verás quién le debe a quién</span>';
+    } else if (!deudas.length) {
+      ld.innerHTML = '<span class="vacio">Nadie le debe a nadie 🎉</span>';
+    } else {
+      ld.innerHTML = '<ul class="deudas">' + deudas.map(d =>
+        `<li><span><strong>${esc(nombreDe(d.de))}</strong> le debe a <strong>${esc(nombreDe(d.para))}</strong></span><strong class="monto">${fmt(d.monto)}</strong></li>`
+      ).join('') + '</ul>';
+    }
+  }
+
+  // Enter para agregar
+  document.getElementById('nombrePersona').addEventListener('keydown', e => { if (e.key === 'Enter') agregarPersona(); });
+  inputValor.addEventListener('keydown', e => { if (e.key === 'Enter') agregarGasto(); });
+  document.getElementById('conceptoGasto').addEventListener('keydown', e => { if (e.key === 'Enter') inputValor.focus(); });
+
+  render();
+</script>
+</body>
+</html>
